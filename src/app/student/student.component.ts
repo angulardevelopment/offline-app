@@ -1,17 +1,19 @@
 import { Component, OnInit } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { StudentService } from '../service/student.service';
 import {   Student,  IStudent} from '../student';
 @Component({ 
   selector: 'app-student',
   templateUrl: './student.component.html',
-  styleUrls: ['./student.component.css']
+  styleUrls: ['./student.component.css'],
+  imports: [FormsModule]
 })
 export class StudentComponent implements OnInit {
 
  
   private service: StudentService;
-  // students: Array<IStudent> = [];
-  students = [];
+  students: Array<IStudent> = [];
+  // students = [];
   newStudent: IStudent = new Student();
   oldStudent: IStudent = new Student();
 

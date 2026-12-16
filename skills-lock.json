@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "cloud-run-basics": {
+      "commit": "8d71247c4d72367aa76b57b245fda61b1049fb92",
+      "computedHash": "7402fe29c03b4ad011949eed111fe97e2a70c78735daa35a08e44ab6f57536b4",
+      "skillPath": "skills/cloud/cloud-run-basics/SKILL.md",
+      "source": "google/skills",
+      "sourceType": "github"
+    },
+    "gemini-api": {
+      "commit": "8d71247c4d72367aa76b57b245fda61b1049fb92",
+      "computedHash": "69ef8face8bd1e0b47c9dc6212dc68fae21935d55b706911e6de4c22c160e355",
+      "skillPath": "skills/cloud/gemini-api/SKILL.md",
+      "source": "google/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

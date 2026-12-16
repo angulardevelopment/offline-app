@@ -30,35 +30,61 @@
       <button (click)="clearNewStudent()">Cancel</button>
     </td>
   </tr>
-  <tr *ngFor="let student of students" [attr.data-id]="student.id">
-    <td>
-      <input type="text" *ngIf="student.editing" [(ngModel)]="oldStudent.name" />
-      <span *ngIf="!student.editing">
-        {{student.name}}
-      </span>
-    </td>
-    <td>
-      <select *ngIf="student.editing" [(ngModel)]="oldStudent.gender">
-        <option value="m">Male</option>
-        <option value="f">FeMale</option>
-      </select>
-      <span *ngIf="!student.editing">{{student.gender=='m'?'Male':'Female'}}</span>
-    </td>
-    <td>
-      <input type="text" *ngIf="student.editing" [(ngModel)]="oldStudent.country" />
-      <span *ngIf="!student.editing">{{student.country}}</span>
-    </td>
-    <td>
-      <input type="text" *ngIf="student.editing" [(ngModel)]="oldStudent.city" />
-      <span *ngIf="!student.editing">{{student.city}}</span>
-    </td>
-    <td>
-      <button *ngIf="student.editing" (click)="updateStudent();student.editing=false">Update</button>
-      <button *ngIf="!student.editing" (click)="student.editing=true;getStudent(student.id);">Edit</button>
-    </td>
-    <td>
-      <button *ngIf="student.editing" (click)="student.editing=false">Cancel</button>
-      <button *ngIf="!student.editing" (click)="deleteStudent(student.id)">Delete</button>
-    </td>
-  </tr>
+  @for (student of students; track student) {
+    <tr [attr.data-id]="student.id">
+      <td>
+        @if (student.editing) {
+          <input type="text" [(ngModel)]="oldStudent.name" />
+        }
+        @if (!student.editing) {
+          <span>
+            {{student.name}}
+          </span>
+        }
+      </td>
+      <td>
+        @if (student.editing) {
+          <select [(ngModel)]="oldStudent.gender">
+            <option value="m">Male</option>
+            <option value="f">FeMale</option>
+          </select>
+        }
+        @if (!student.editing) {
+          <span>{{student.gender=='m'?'Male':'Female'}}</span>
+        }
+      </td>
+      <td>
+        @if (student.editing) {
+          <input type="text" [(ngModel)]="oldStudent.country" />
+        }
+        @if (!student.editing) {
+          <span>{{student.country}}</span>
+        }
+      </td>
+      <td>
+        @if (student.editing) {
+          <input type="text" [(ngModel)]="oldStudent.city" />
+        }
+        @if (!student.editing) {
+          <span>{{student.city}}</span>
+        }
+      </td>
+      <td>
+        @if (student.editing) {
+          <button (click)="updateStudent();student.editing=false">Update</button>
+        }
+        @if (!student.editing) {
+          <button (click)="student.editing=true;getStudent(student.id);">Edit</button>
+        }
+      </td>
+      <td>
+        @if (student.editing) {
+          <button (click)="student.editing=false">Cancel</button>
+        }
+        @if (!student.editing) {
+          <button (click)="deleteStudent(student.id)">Delete</button>
+        }
+      </td>
+    </tr>
+  }
 </table>

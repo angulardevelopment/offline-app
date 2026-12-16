@@ -1,0 +1,356 @@
+<div class="page">
+  <header class="hero">
+    <div>
+      <span class="badge">AI-First Recipe Studio</span>
+      <h1>ChefAI Recipes</h1>
+      <p class="subtitle">
+        Draft recipes from a prompt or dish photo with Gemini, attach step-by-step photos, rate difficulty &amp; quality, and store offline in IndexedDB.
+      </p>
+    </div>
+  </header>
+
+  <!-- AI Studio Panel -->
+  <section class="card ai-panel">
+    <div class="section-head">
+      <h2>Generate Recipe with AI</h2>
+      <span class="muted">Powered by gemini-4-hydrogen</span>
+    </div>
+
+    <div class="ai-controls">
+      <textarea
+        class="ai-prompt"
+        rows="2"
+        [(ngModel)]="aiPrompt"
+        placeholder="Describe a dish or paste ingredients (e.g. 'Spicy garlic butter shrimp pasta in 20 minutes')..."
+      ></textarea>
+
+      <div class="ai-actions">
+        <label class="btn btn-secondary file-btn">
+          {{ aiImagePreview ? 'Change Dish Photo' : 'Upload Dish Photo (Optional)' }}
+          <input type="file" accept="image/*" (change)="onAiImageSelected($event)" hidden />
+        </label>
+
+        @if (aiImagePreview) {
+          <div class="mini-preview">
+            <img [src]="aiImagePreview" alt="AI dish preview" />
+            <button type="button" class="link-btn" (click)="aiImagePreview = undefined">Clear</button>
+          </div>
+        }
+
+        <button
+          type="button"
+          class="btn btn-ai"
+          [disabled]="aiGenerating"
+          (click)="generateWithAi()"
+        >
+          {{ aiGenerating ? 'Generating...' : 'Generate Recipe with AI' }}
+        </button>
+      </div>
+    </div>
+
+    @if (aiError) {
+      <p class="alert alert-error">{{ aiError }}</p>
+    }
+    @if (aiStatus) {
+      <p class="alert alert-success">{{ aiStatus }}</p>
+    }
+  </section>
+
+  <div class="layout-grid">
+    <!-- Recipe Form -->
+    <section class="card form-card">
+      <div class="section-head">
+        <h2>{{ editingId ? 'Edit Recipe' : 'Create Recipe' }}</h2>
+        @if (editingId) {
+          <button type="button" class="btn btn-ghost" (click)="resetForm()">Cancel Edit</button>
+        }
+      </div>
+
+      <div class="field">
+        <label for="recipe-name">Recipe Name *</label>
+        <input
+          id="recipe-name"
+          type="text"
+          [(ngModel)]="name"
+          placeholder="e.g. Creamy Tuscan Chicken"
+        />
+      </div>
+
+      <div class="field">
+        <label for="recipe-desc">Description</label>
+        <textarea
+          id="recipe-desc"
+          rows="3"
+          [(ngModel)]="description"
+          placeholder="Short overview, flavor profile, or serving notes..."
+        ></textarea>
+      </div>
+
+      <div class="meta-row">
+        <div class="field">
+          <label for="recipe-time">Time Needed (mins)</label>
+          <input
+            id="recipe-time"
+            type="number"
+            min="1"
+            max="1440"
+            [(ngModel)]="timeMinutes"
+          />
+        </div>
+
+        <div class="field">
+          <label>Difficulty ({{ difficulty }}/5 - {{ difficultyLabel(difficulty) }})</label>
+          <div class="rating-group">
+            @for (n of ratingScale; track n) {
+              <button
+                type="button"
+                class="rate-pill"
+                [class.active]="difficulty === n"
+                (click)="difficulty = n"
+              >
+                {{ n }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Quality ({{ quality }}/5)</label>
+          <div class="rating-group">
+            @for (n of ratingScale; track n) {
+              <button
+                type="button"
+                class="rate-pill star"
+                [class.active]="n <= quality"
+                (click)="quality = n"
+              >
+                &#9733;
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Cover Picture</label>
+        <div class="upload-row">
+          <label class="btn btn-secondary file-btn">
+            {{ coverImageDataUrl ? 'Replace Cover Photo' : 'Upload Cover Photo' }}
+            <input type="file" accept="image/*" (change)="onCoverSelected($event)" hidden />
+          </label>
+          @if (coverImageDataUrl) {
+            <button type="button" class="btn btn-ghost" (click)="coverImageDataUrl = undefined">
+              Remove
+            </button>
+          }
+        </div>
+        @if (coverImageDataUrl) {
+          <img class="cover-preview" [src]="coverImageDataUrl" alt="Recipe cover preview" />
+        }
+      </div>
+
+      @if (aiTips) {
+        <div class="ai-tip-box">
+          <strong>AI Chef Tip:</strong> {{ aiTips }}
+        </div>
+      }
+
+      <!-- Steps -->
+      <div class="steps-header">
+        <h3>Steps ({{ steps.length }})</h3>
+        <button type="button" class="btn btn-secondary" (click)="addStep()">+ Add Step</button>
+      </div>
+
+      <div class="steps-list">
+        @for (step of steps; track step.id; let i = $index) {
+          <div class="step-card">
+            <div class="step-top">
+              <span class="step-num">Step {{ i + 1 }}</span>
+              <div class="step-actions">
+                <button
+                  type="button"
+                  class="btn btn-ai-sm"
+                  [disabled]="assistingStepId === step.id"
+                  (click)="assistStepWithAi(i)"
+                >
+                  {{ assistingStepId === step.id ? 'Thinking...' : 'AI Describe / Polish' }}
+                </button>
+                <button type="button" class="btn btn-ghost sm" (click)="moveStep(i, -1)" [disabled]="i === 0">
+                  Up
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-ghost sm"
+                  (click)="moveStep(i, 1)"
+                  [disabled]="i === steps.length - 1"
+                >
+                  Down
+                </button>
+                <button type="button" class="btn btn-danger-ghost sm" (click)="removeStep(i)">
+                  Remove
+                </button>
+              </div>
+            </div>
+
+            <textarea
+              rows="2"
+              [(ngModel)]="step.instruction"
+              placeholder="Describe what to do in this step (or upload a photo and click AI Describe)..."
+            ></textarea>
+
+            @if (step.aiTip) {
+              <p class="step-tip">Tip: {{ step.aiTip }}</p>
+            }
+
+            <div class="step-photo-row">
+              <label class="btn btn-secondary sm file-btn">
+                {{ step.imageDataUrl ? 'Change Step Photo' : 'Add Step Photo' }}
+                <input type="file" accept="image/*" (change)="onStepImageSelected($event, i)" hidden />
+              </label>
+              @if (step.imageDataUrl) {
+                <button
+                  type="button"
+                  class="link-btn"
+                  (click)="step.imageDataUrl = undefined"
+                >
+                  Remove Photo
+                </button>
+              }
+            </div>
+
+            @if (step.imageDataUrl) {
+              <img class="step-preview" [src]="step.imageDataUrl" [alt]="'Step ' + (i + 1)" />
+            }
+          </div>
+        }
+      </div>
+
+      @if (formError) {
+        <p class="alert alert-error">{{ formError }}</p>
+      }
+
+      <div class="form-footer">
+        <button type="button" class="btn btn-primary" [disabled]="saving" (click)="saveRecipe()">
+          {{ saving ? 'Saving...' : editingId ? 'Update Recipe' : 'Save Recipe' }}
+        </button>
+        <button type="button" class="btn btn-ghost" (click)="resetForm()">Reset</button>
+      </div>
+    </section>
+
+    <!-- Saved Recipes & Detail -->
+    <section class="saved-col">
+      <div class="card">
+        <div class="section-head">
+          <h2>Saved Recipes ({{ recipes.length }})</h2>
+          <input
+            class="search-input"
+            type="search"
+            [(ngModel)]="searchQuery"
+            placeholder="Search recipes..."
+          />
+        </div>
+
+        @if (filteredRecipes.length === 0) {
+          <p class="empty-state">
+            No recipes saved yet. Use the AI Studio or fill out the form to save your first recipe!
+          </p>
+        }
+
+        <div class="recipe-list">
+          @for (recipe of filteredRecipes; track recipe.id) {
+            <article
+              class="recipe-item"
+              [class.selected]="selectedRecipe?.id === recipe.id"
+              (click)="selectedRecipe = recipe"
+            >
+              @if (recipe.coverImageDataUrl) {
+                <img class="thumb" [src]="recipe.coverImageDataUrl" [alt]="recipe.name" />
+              } @else {
+                <div class="thumb placeholder">No Photo</div>
+              }
+              <div class="recipe-item-body">
+                <h3>{{ recipe.name }}</h3>
+                <p class="muted clamp">{{ recipe.description || 'No description' }}</p>
+                <div class="chips">
+                  <span class="chip">{{ recipe.timeMinutes }} min</span>
+                  <span class="chip">Diff: {{ recipe.difficulty }}/5</span>
+                  <span class="chip">Quality: {{ recipe.quality }}/5</span>
+                  <span class="chip">{{ recipe.steps.length }} steps</span>
+                </div>
+              </div>
+              <div class="recipe-item-actions" (click)="$event.stopPropagation()">
+                <button type="button" class="btn btn-ghost sm" (click)="editRecipe(recipe)">Edit</button>
+                <button type="button" class="btn btn-danger-ghost sm" (click)="requestDeleteRecipe(recipe)">
+                  Delete
+                </button>
+              </div>
+            </article>
+          }
+        </div>
+      </div>
+
+      @if (selectedRecipe) {
+        <div class="card detail-card">
+          <div class="section-head">
+            <h2>{{ selectedRecipe.name }}</h2>
+            <button type="button" class="btn btn-ghost sm" (click)="selectedRecipe = null">Close</button>
+          </div>
+
+          @if (selectedRecipe.coverImageDataUrl) {
+            <img class="detail-cover" [src]="selectedRecipe.coverImageDataUrl" [alt]="selectedRecipe.name" />
+          }
+
+          <div class="chips detail-chips">
+            <span class="chip">{{ selectedRecipe.timeMinutes }} mins</span>
+            <span class="chip">Difficulty: {{ selectedRecipe.difficulty }}/5 ({{ difficultyLabel(selectedRecipe.difficulty) }})</span>
+            <span class="chip">Quality: {{ selectedRecipe.quality }}/5</span>
+          </div>
+
+          @if (selectedRecipe.description) {
+            <p class="detail-desc">{{ selectedRecipe.description }}</p>
+          }
+
+          @if (selectedRecipe.aiTips) {
+            <div class="ai-tip-box">
+              <strong>AI Chef Tip:</strong> {{ selectedRecipe.aiTips }}
+            </div>
+          }
+
+          <h3>Steps</h3>
+          <ol class="detail-steps">
+            @for (step of selectedRecipe.steps; track step.id; let i = $index) {
+              <li>
+                <p>{{ step.instruction }}</p>
+                @if (step.aiTip) {
+                  <p class="step-tip">Tip: {{ step.aiTip }}</p>
+                }
+                @if (step.imageDataUrl) {
+                  <img class="detail-step-img" [src]="step.imageDataUrl" [alt]="'Step ' + (i + 1)" />
+                }
+              </li>
+            }
+          </ol>
+        </div>
+      }
+    </section>
+  </div>
+
+  @if (recipePendingDelete) {
+    <div class="modal-backdrop" (click)="cancelDeleteRecipe()">
+      <div class="modal-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <h3>Delete Recipe?</h3>
+        <p class="modal-body">
+          Are you sure you want to delete <strong>{{ recipePendingDelete.name }}</strong>? This cannot be undone.
+        </p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" [disabled]="deleting" (click)="cancelDeleteRecipe()">
+            Cancel
+          </button>
+          <button type="button" class="btn btn-danger" [disabled]="deleting" (click)="confirmDeleteRecipe()">
+            {{ deleting ? 'Deleting...' : 'Delete' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

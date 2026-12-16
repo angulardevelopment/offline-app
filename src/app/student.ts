@@ -4,6 +4,7 @@ export class IStudent {
     gender: string;
     country: string;
     city: string;
+    editing?: boolean;
 }
 
 export class Student implements IStudent {

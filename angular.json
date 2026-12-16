@@ -16,7 +16,6 @@
             "outputPath": "docs/",
             "index": "src/index.html",
             "main": "src/main.ts",
-            "polyfills": "src/polyfills.ts",
             "tsConfig": "src/tsconfig.app.json",
             "assets": [
               "src/favicon.ico",
@@ -38,7 +37,6 @@
               "optimization": true,
               "outputHashing": "all",
               "sourceMap": false,
-              "extractCss": true,
               "namedChunks": false,
               "aot": true,
               "extractLicenses": true,
@@ -52,11 +50,13 @@
                 }
               ]
             },
+             "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            },
             "hi": {
               "aot": true,
-              "i18nFile": "src/translate/convertApp.hi.xlf",
-              "i18nFormat": "xlf",
-              "i18nLocale": "es",
               "i18nMissingTranslation": "error"
             }
           }
@@ -64,26 +64,29 @@
         "serve": {
           "builder": "@angular-devkit/build-angular:dev-server",
           "options": {
-            "browserTarget": "offl:build"
+            "buildTarget": "offl:build"
           },
           "configurations": {
             "production": {
-              "browserTarget": "offl:build:production"
+              "buildTarget": "offl:build:production"
             },
-            "hi": {      "browserTarget": "offl:build:hi"    }
-          }
+            "development": {
+              "buildTarget": "offl:build:development"
+            },
+            "hi": {      "buildTarget": "offl:build:hi"    }
+          },
+          "defaultConfiguration": "development"
         },
         "extract-i18n": {
           "builder": "@angular-devkit/build-angular:extract-i18n",
           "options": {
-            "browserTarget": "offl:build"
+            "buildTarget": "offl:build"
           }
         },
         "test": {
           "builder": "@angular-devkit/build-angular:karma",
           "options": {
             "main": "src/test.ts",
-            "polyfills": "src/polyfills.ts",
             "tsConfig": "src/tsconfig.spec.json",
             "karmaConfig": "src/karma.conf.js",
             "styles": [
@@ -139,9 +142,7 @@
       }
     }
   },
-  "defaultProject": "offl",
   "cli": {
-    "defaultCollection": "@ngrx/schematics",
     "analytics": "d6f9d961-761b-4f8f-89fe-6b50d6eb82e4"
   }
 }
