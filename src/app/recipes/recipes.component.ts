@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { Recipe, RecipeStep } from '../models/recipe.model';
 import { RecipeStorageService } from '../services/recipe-storage.service';
@@ -11,12 +11,19 @@ import { readImageAsDataUrl } from '../utils/image.util';
   styleUrls: ['./recipes.component.css'],
   imports: [FormsModule],
 })
-export class RecipesComponent implements OnInit {
+export class RecipesComponent implements OnInit, OnDestroy {
   recipes: Recipe[] = [];
   selectedRecipe: Recipe | null = null;
   recipePendingDelete: Recipe | null = null;
   deleting = false;
   searchQuery = '';
+
+  // Cook Mode & Timer state
+  cookModeActive = false;
+  cookStepIndex = 0;
+  timerSeconds = 300;
+  timerRunning = false;
+  private timerHandle: ReturnType<typeof setInterval> | null = null;
 
   // AI Studio state
   aiPrompt = '';
@@ -50,6 +57,81 @@ export class RecipesComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     this.recipes = await this.storage.getAll();
     this.cdr.detectChanges();
+  }
+
+  ngOnDestroy(): void {
+    this.stopTimerInterval();
+  }
+
+  startCookMode(recipe?: Recipe): void {
+    const target = recipe || this.selectedRecipe || this.recipes[0];
+    if (!target || target.steps.length === 0) return;
+    this.selectedRecipe = target;
+    this.cookModeActive = true;
+    this.cookStepIndex = 0;
+    this.resetTimer(5);
+  }
+
+  exitCookMode(): void {
+    this.cookModeActive = false;
+    this.stopTimerInterval();
+    this.timerRunning = false;
+  }
+
+  prevCookStep(): void {
+    if (this.cookStepIndex > 0) {
+      this.cookStepIndex--;
+    }
+  }
+
+  nextCookStep(): void {
+    if (this.selectedRecipe && this.cookStepIndex < this.selectedRecipe.steps.length - 1) {
+      this.cookStepIndex++;
+    }
+  }
+
+  setTimerMinutes(minutes: number): void {
+    this.resetTimer(minutes);
+  }
+
+  resetTimer(minutes = 5): void {
+    this.stopTimerInterval();
+    this.timerRunning = false;
+    this.timerSeconds = Math.max(1, minutes) * 60;
+  }
+
+  toggleTimer(): void {
+    if (this.timerRunning) {
+      this.stopTimerInterval();
+      this.timerRunning = false;
+      return;
+    }
+    if (this.timerSeconds <= 0) {
+      this.timerSeconds = 300;
+    }
+    this.timerRunning = true;
+    this.timerHandle = setInterval(() => {
+      if (this.timerSeconds > 0) {
+        this.timerSeconds--;
+      } else {
+        this.stopTimerInterval();
+        this.timerRunning = false;
+      }
+      this.cdr.detectChanges();
+    }, 1000);
+  }
+
+  formatTimer(totalSeconds: number): string {
+    const mins = Math.floor(totalSeconds / 60);
+    const secs = totalSeconds % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+
+  private stopTimerInterval(): void {
+    if (this.timerHandle) {
+      clearInterval(this.timerHandle);
+      this.timerHandle = null;
+    }
   }
 
   get filteredRecipes(): Recipe[] {
